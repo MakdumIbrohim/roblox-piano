@@ -60,6 +60,16 @@ class KeyboardDriver:
                     "Perintah 'ydotool' tidak ditemukan di Linux. "
                     "Install ydotool dan jalankan daemon 'ydotoold' untuk integrasi dengan Sober."
                 )
+            import os
+            from pathlib import Path
+
+            sock_path = Path(os.environ.get("YDOTOOL_SOCKET", "/tmp/.ydotool_socket"))
+            if not sock_path.exists():
+                raise RuntimeError(
+                    f"Socket ydotoold tidak ditemukan di {sock_path}. "
+                    "Jalankan 'sudo ydotoold --socket-perm=0666' di terminal lain terlebih dahulu."
+                )
+            self._ydotool_error_reported = False
             self._backend = "ydotool"
         else:
             try:
@@ -83,12 +93,17 @@ class KeyboardDriver:
             if code is None:
                 return
             state = "1" if is_down else "0"
-            subprocess.run(
+            res = subprocess.run(
                 ["ydotool", "key", f"{code}:{state}"],
                 stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                text=True,
                 check=False,
             )
+            if res.returncode != 0 and not getattr(self, "_ydotool_error_reported", False):
+                self._ydotool_error_reported = True
+                err_msg = (res.stderr or "").strip()
+                print(f"\n[ERROR ydotool] Gagal mengirim tombol: {err_msg or res.returncode}")
         elif self._backend == "pydirectinput" and self._pdi is not None:
             if is_down:
                 self._pdi.keyDown(base_key)

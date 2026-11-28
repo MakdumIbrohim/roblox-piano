@@ -67,10 +67,10 @@ class SongPlayer:
         """Menjalankan listener global pynput untuk hotkey Pause (F8) dan Stop (F9)."""
         try:
             from pynput import keyboard
-        except ImportError:
+        except Exception:
             print(
-                "[Peringatan] Library 'pynput' tidak ditemukan. "
-                "Hotkey Pause/Stop dinonaktifkan (gunakan Ctrl+C di terminal)."
+                "[Peringatan] Hotkey global pynput tidak tersedia di sesi Wayland ini. "
+                "Gunakan Ctrl+C di terminal untuk berhenti."
             )
             return
 
