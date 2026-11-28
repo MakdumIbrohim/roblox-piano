@@ -98,6 +98,23 @@ class KeyboardDriver:
             self._pdi = pydirectinput
             self._backend = "pydirectinput"
 
+    def _send_ydotool_tokens(self, tokens: list[str]) -> None:
+        """Mengirim banyak event keycode sekaligus dalam 1 panggilan ydotool (-d 0)."""
+        if not tokens:
+            return
+        res = subprocess.run(
+            ["ydotool", "key", "-d", "0", *tokens],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            env=getattr(self, "_ydotool_env", None),
+            check=False,
+        )
+        if res.returncode != 0 and not getattr(self, "_ydotool_error_reported", False):
+            self._ydotool_error_reported = True
+            err_msg = (res.stdout or "").strip()
+            print(f"\n[ERROR ydotool] Gagal mengirim tombol: {err_msg or res.returncode}")
+
     def _send_raw(self, base_key: str, is_down: bool) -> None:
         """Mengirim event key down/up ke backend OS aktif."""
         if self._backend == "ydotool":
@@ -105,23 +122,64 @@ class KeyboardDriver:
             if code is None:
                 return
             state = "1" if is_down else "0"
-            res = subprocess.run(
-                ["ydotool", "key", f"{code}:{state}"],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                env=getattr(self, "_ydotool_env", None),
-                check=False,
-            )
-            if res.returncode != 0 and not getattr(self, "_ydotool_error_reported", False):
-                self._ydotool_error_reported = True
-                err_msg = (res.stdout or "").strip()
-                print(f"\n[ERROR ydotool] Gagal mengirim tombol: {err_msg or res.returncode}")
+            self._send_ydotool_tokens([f"{code}:{state}"])
         elif self._backend == "pydirectinput" and self._pdi is not None:
             if is_down:
                 self._pdi.keyDown(base_key)
             else:
                 self._pdi.keyUp(base_key)
+
+    def execute_batch(self, actions: list[tuple[str, str]]) -> None:
+        """Menjalankan banyak aksi ('down'/'up', key_char) secara serempak (khusus chord)."""
+        if not actions:
+            return
+        if self.dry_run or self._backend != "ydotool":
+            for act_type, key_char in actions:
+                if act_type == "down":
+                    self.press_down(key_char)
+                else:
+                    self.release(key_char)
+            return
+
+        # Untuk ydotool: kelompokkan pelepasan, tombol tanpa shift, dan tombol dengan shift
+        # agar seluruh chord terkirim dalam 1 proses ydotool tanpa delay!
+        tokens: list[str] = []
+        up_keys: list[str] = []
+        down_unshifted: list[str] = []
+        down_shifted: list[str] = []
+
+        for act_type, key_char in actions:
+            needs_shift, base_key = resolve_key(key_char)
+            if act_type == "up":
+                up_keys.append(base_key)
+            elif needs_shift:
+                down_shifted.append(base_key)
+            else:
+                down_unshifted.append(base_key)
+
+        for base_key in up_keys:
+            self._held_base_keys.discard(base_key)
+            code = LINUX_EVDEV_KEYCODES.get(base_key)
+            if code is not None:
+                tokens.append(f"{code}:0")
+
+        for base_key in down_unshifted:
+            self._held_base_keys.add(base_key)
+            code = LINUX_EVDEV_KEYCODES.get(base_key)
+            if code is not None:
+                tokens.append(f"{code}:1")
+
+        if down_shifted:
+            shift_code = LINUX_EVDEV_KEYCODES["shift"]
+            tokens.append(f"{shift_code}:1")
+            for base_key in down_shifted:
+                self._held_base_keys.add(base_key)
+                code = LINUX_EVDEV_KEYCODES.get(base_key)
+                if code is not None:
+                    tokens.append(f"{code}:1")
+            tokens.append(f"{shift_code}:0")
+
+        self._send_ydotool_tokens(tokens)
 
     def press_down(self, key_char: str) -> None:
         """Menekan tombol nada (menangani Shift otomatis untuk nada kres/hitam)."""

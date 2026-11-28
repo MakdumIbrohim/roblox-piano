@@ -11,6 +11,7 @@ from src.keyboard_driver import KeyboardDriver, resolve_key
 from src.models import NoteEvent, load_config
 from src.parsers import ParseStats, _record_midi_note, parse_sheet_file
 from src.scheduler import SongPlayer, build_key_actions
+from src.sheet_importer import extract_sheet_from_html
 from src.window_focus import _matches_keywords
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -92,6 +93,37 @@ class TestPianoPlayer(unittest.TestCase):
         self.assertTrue(_matches_keywords("org.vinegarhq.Sober", ["sober", "roblox"]))
         self.assertFalse(_matches_keywords("kitty", ["sober", "roblox"]))
         self.assertFalse(_matches_keywords("codium", ["sober", "roblox"]))
+
+    def test_extract_sheet_from_html(self) -> None:
+        sample_html = """
+        <html><head><title>Love Story | PlayPianoSheets</title></head>
+        <body><div>TRANSPOSE +1</div>
+        <textarea>[6efx] - [etu] - [3dz] - [0wr]</textarea></body></html>
+        """
+        title, sheet, trans = extract_sheet_from_html(sample_html)
+        self.assertEqual(title, "Love Story")
+        self.assertEqual(trans, 1)
+        self.assertIn("[6efx]", sheet)
+
+    def test_extract_sheet_from_nextjs_rsc_script(self) -> None:
+        rsc_html = (
+            '<html><head><title>Rush E | PlayPianoSheets</title></head>'
+            '<body><script>self.__next_f.push([1,"{\\"sheet\\":\\"[etu] [etu] [wry] [qet]\\"}"])</script>'
+            '</body></html>'
+        )
+        title, sheet, _ = extract_sheet_from_html(rsc_html)
+        self.assertEqual(title, "Rush E")
+        self.assertEqual(sheet, "[etu] [etu] [wry] [qet]")
+
+    def test_packed_multiline_sheet_has_no_newline_gap(self) -> None:
+        sheet_content = "# BPM: 120\n[id][pf][sh]\n[pj][sh][pf]\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "packed.txt"
+            path.write_text(sheet_content, encoding="utf-8")
+            events, _ = parse_sheet_file(path, self.config, transpose=0)
+        # 6 chord x 2 nada; chord ke-4 ([pj]) harus tepat di 3 * 0.25s = 0.75s tanpa jeda ganti baris
+        starts = sorted({round(e.start_sec, 4) for e in events})
+        self.assertEqual(starts, [0.0, 0.25, 0.5, 0.75, 1.0, 1.25])
 
 
 if __name__ == "__main__":

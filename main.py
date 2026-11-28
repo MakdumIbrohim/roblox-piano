@@ -12,6 +12,7 @@ from src.keyboard_driver import KeyboardDriver
 from src.models import PlayerConfig, load_config
 from src.parsers import ParseStats, parse_song
 from src.scheduler import SongPlayer, build_key_actions
+from src.sheet_importer import fetch_and_save_sheet
 
 SUPPORTED_EXTENSIONS = {".mid", ".midi", ".txt"}
 
@@ -145,6 +146,22 @@ def _create_song_from_paste(songs_dir: Path) -> None:
     print(f"[OK] Lagu berhasil disimpan ke {target_path}!")
 
 
+def _import_song_from_url(songs_dir: Path) -> None:
+    """Mengambil sheet langsung dari URL (misal playpianosheets.com/sheets/...)."""
+    url = input("Masukkan URL halaman sheet (misal https://playpianosheets.com/sheets/golden-hour): ").strip()
+    if not url:
+        return
+    bpm = prompt_float("BPM lagu (default 110)", 110.0, 20.0, 300.0)
+    try:
+        out_path, suggested_transpose = fetch_and_save_sheet(url, songs_dir, bpm=bpm)
+        print(f"[OK] Sheet berhasil diunduh ke {out_path}!")
+        if suggested_transpose != 0:
+            print(f"[INFO] Saran transpose dari halaman web: {suggested_transpose:+d}")
+    except Exception as exc:
+        print(f"[ERROR] {exc}")
+        print("Tip: Jika situs memakai proteksi/JS dinamis, gunakan opsi 'T' untuk paste manual.")
+
+
 def run_interactive(config_path: Path, songs_dir: Path, dry_run: bool = False) -> int:
     """Menjalankan menu interaktif pemilihan dan pemutaran lagu."""
     try:
@@ -171,16 +188,21 @@ def run_interactive(config_path: Path, songs_dir: Path, dry_run: bool = False) -
         print("\nDaftar Lagu Tersedia:")
         for idx, song in enumerate(songs, start=1):
             print(f"  {idx}. {song.name}")
-        print("  T. Tambah lagu baru (paste sheet dari playpianosheets.com / web)")
+        print("  T. Tambah lagu baru (paste sheet manual)")
+        print("  U. Ambil otomatis dari URL (misal playpianosheets.com/sheets/...)")
         print("  0. Keluar")
 
-        choice_raw = input("\nPilih nomor lagu (atau T / 0): ").strip()
+        choice_raw = input("\nPilih nomor lagu (atau T / U / 0): ").strip()
         if choice_raw == "0":
             print("Sampai jumpa!")
             return 0
 
         if choice_raw.lower() == "t":
             _create_song_from_paste(songs_dir)
+            continue
+
+        if choice_raw.lower() == "u":
+            _import_song_from_url(songs_dir)
             continue
 
         try:

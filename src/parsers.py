@@ -243,7 +243,16 @@ def parse_sheet_file(
     step_sec = 60.0 / bpm / 2.0
     default_hold = config.sheet_default_hold_ms / 1000.0
 
-    sheet_body = " ".join(cleaned_lines)
+    # Gabungkan baris secara cerdas: baris rapat tanpa spasi (seperti arpeggio Golden Hour)
+    # tidak diberi jeda tambahan saat ganti baris agar ritme mengalir natural.
+    parts: List[str] = []
+    for idx, line in enumerate(cleaned_lines):
+        if idx > 0 and line != " " and cleaned_lines[idx - 1] != " ":
+            prev_line = cleaned_lines[idx - 1]
+            if " " in prev_line and not prev_line.endswith(("|", "-")):
+                parts.append(" ")
+        parts.append(line)
+    sheet_body = "".join(parts)
     current_time = 0.0
     i = 0
     n = len(sheet_body)

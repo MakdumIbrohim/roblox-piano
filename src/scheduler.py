@@ -150,9 +150,19 @@ class SongPlayer:
         completed = False
 
         try:
-            for idx, act in enumerate(actions):
+            idx = 0
+            total_actions = len(actions)
+            while idx < total_actions:
                 if self.stop_event.is_set():
                     break
+
+                act = actions[idx]
+
+                # Kumpulkan seluruh aksi yang waktunya bersamaan (selisih <= 2ms) menjadi 1 batch chord
+                batch_end = idx + 1
+                while batch_end < total_actions and (actions[batch_end].time_sec - act.time_sec) <= 0.002:
+                    batch_end += 1
+                batch = actions[idx:batch_end]
 
                 # Auto-pause jika pengguna pindah dari jendela Sober/Roblox (atau workspace lain)
                 if enforce_focus:
@@ -210,7 +220,7 @@ class SongPlayer:
                     break
 
                 # Cek ulang fokus tepat sebelum menekan tombol agar tidak bocor ke jendela lain
-                if enforce_focus and act.action == "down":
+                if enforce_focus and any(a.action == "down" for a in batch):
                     now = time.perf_counter()
                     if now - last_focus_check >= 0.04:
                         last_focus_check = now
@@ -234,18 +244,16 @@ class SongPlayer:
                 if self.stop_event.is_set():
                     break
 
-                if act.action == "down":
-                    self.driver.press_down(act.key_char)
-                else:
-                    self.driver.release(act.key_char)
+                self.driver.execute_batch([(a.action, a.key_char) for a in batch])
 
-                if idx % 20 == 0 or idx == len(actions) - 1:
-                    pct = int(((idx + 1) / len(actions)) * 100)
+                if idx % 20 == 0 or batch_end >= total_actions:
+                    pct = int((batch_end / total_actions) * 100)
                     print(
                         f"\rProgres: {pct:3d}% ({act.time_sec:5.1f}s / {total_duration:5.1f}s)",
                         end="",
                         flush=True,
                     )
+                idx = batch_end
             else:
                 completed = True
         except KeyboardInterrupt:
