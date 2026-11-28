@@ -43,6 +43,8 @@ class PlayerConfig:
     humanize_ms: float = 4.0
     octave_fold: bool = True
     enable_sustain_pedal: bool = True
+    require_roblox_focus: bool = True
+    target_window_keywords: tuple[str, ...] = ("sober", "roblox")
     timing_offset_ms: float = 0.0
     pause_hotkey: str = "f8"
     stop_hotkey: str = "f9"
@@ -99,6 +101,10 @@ def load_config(config_path: Path) -> PlayerConfig:
         humanize_ms=max(0.0, float(settings.get("humanize_ms", 4.0))),
         octave_fold=bool(settings.get("octave_fold", True)),
         enable_sustain_pedal=bool(settings.get("enable_sustain_pedal", True)),
+        require_roblox_focus=bool(settings.get("require_roblox_focus", True)),
+        target_window_keywords=tuple(
+            str(k).lower() for k in settings.get("target_window_keywords", ["sober", "roblox"])
+        ),
         timing_offset_ms=float(settings.get("timing_offset_ms", 0.0)),
         pause_hotkey=str(hotkeys.get("pause_resume", "f8")).lower(),
         stop_hotkey=str(hotkeys.get("stop", "f9")).lower(),

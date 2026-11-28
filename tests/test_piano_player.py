@@ -11,6 +11,7 @@ from src.keyboard_driver import KeyboardDriver, resolve_key
 from src.models import NoteEvent, load_config
 from src.parsers import ParseStats, _record_midi_note, parse_sheet_file
 from src.scheduler import SongPlayer, build_key_actions
+from src.window_focus import _matches_keywords
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -86,6 +87,10 @@ class TestPianoPlayer(unittest.TestCase):
         self.assertTrue(midi_path.exists())
         header = midi_path.read_bytes()[:4]
         self.assertEqual(header, b"MThd")
+
+    def test_window_focus_keyword_matching(self) -> None:
+        self.assertTrue(_matches_keywords("org.vinegarhq.Sober Roblox", ["sober", "roblox"]))
+        self.assertFalse(_matches_keywords("kitty fish", ["sober", "roblox"]))
 
 
 if __name__ == "__main__":

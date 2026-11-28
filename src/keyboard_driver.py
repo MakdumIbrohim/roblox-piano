@@ -67,12 +67,20 @@ class KeyboardDriver:
             import os
             from pathlib import Path
 
-            sock_path = Path(os.environ.get("YDOTOOL_SOCKET", "/tmp/.ydotool_socket"))
-            if not sock_path.exists():
+            candidates = []
+            if "YDOTOOL_SOCKET" in os.environ:
+                candidates.append(Path(os.environ["YDOTOOL_SOCKET"]))
+            candidates.append(Path("/tmp/.ydotool_socket"))
+            candidates.append(Path(f"/run/user/{os.getuid()}/.ydotool_socket"))
+
+            found_sock = next((p for p in candidates if p.exists()), None)
+            if found_sock is None:
                 raise RuntimeError(
-                    f"Socket ydotoold tidak ditemukan di {sock_path}. "
+                    "Socket ydotoold tidak ditemukan (/tmp/.ydotool_socket). "
                     "Jalankan 'sudo ydotoold --socket-perm=0666' di terminal lain terlebih dahulu."
                 )
+            self._ydotool_env = dict(os.environ)
+            self._ydotool_env["YDOTOOL_SOCKET"] = str(found_sock)
             self._ydotool_error_reported = False
             self._backend = "ydotool"
         else:
@@ -99,14 +107,15 @@ class KeyboardDriver:
             state = "1" if is_down else "0"
             res = subprocess.run(
                 ["ydotool", "key", f"{code}:{state}"],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
                 text=True,
+                env=getattr(self, "_ydotool_env", None),
                 check=False,
             )
             if res.returncode != 0 and not getattr(self, "_ydotool_error_reported", False):
                 self._ydotool_error_reported = True
-                err_msg = (res.stderr or "").strip()
+                err_msg = (res.stdout or "").strip()
                 print(f"\n[ERROR ydotool] Gagal mengirim tombol: {err_msg or res.returncode}")
         elif self._backend == "pydirectinput" and self._pdi is not None:
             if is_down:

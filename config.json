@@ -1,6 +1,6 @@
 {
   "settings": {
-    "countdown_seconds": 4,
+    "countdown_seconds": 6,
     "default_speed": 1.0,
     "default_transpose": 0,
     "sheet_bpm": 120,
@@ -12,6 +12,8 @@
     "humanize_ms": 4,
     "octave_fold": true,
     "enable_sustain_pedal": true,
+    "require_roblox_focus": true,
+    "target_window_keywords": ["sober", "roblox"],
     "timing_offset_ms": 0,
     "hotkeys": {
       "pause_resume": "f8",

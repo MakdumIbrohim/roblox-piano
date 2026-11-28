@@ -1,0 +1,112 @@
+# TITLE: love_story
+# BPM: 110.0
+
+6 - [etu] - [etu] -
+3 - [0wr] - [0wr] -
+4 - [qet] - [qet] -
+5 - [wry] - [wry] -
+6 - [etu] - [etu] -
+3 - [0wr] - [0wr] -
+4 - [qet] - [qet] -
+5 - [wry] - [wry] -
+[6fx] - [etu] - [etu] -
+[3dz] - [0wr] - [0wr] -
+[4pj] - [qet] - [qet] -
+[5pj] [ak] [wrysl] - [wryak] -
+[6pj] - [etu] - [etu] -
+[3oh] - [0wr] [uf] [0wroh] [ak]
+[4pj] - [qet] - [qet] -
+5 - [wry] - [wry] -
+[6fx] - [etu] - [etu] -
+[3dz] - [0wr] - [0wr] -
+[4pj] - [qet] - [qet] -
+[5pj] [ak] [wrysl] - [wryak] -
+[6pj] - [etu] - [etu] -
+[3oh] - [0wr] - [0wr] -
+[4pj] - [qet] - [qet] -
+[5ak] - [wry] - [wry] -
+[6sl] [sl] [etusl] - [etusl] -
+[3dz] - [0wr] - [0wr] -
+[4sl] [ak] [qetsl] - [qetak] -
+[5pj] - [wry] - [wry] -
+[6sl] [sl] [etusl] - [etusl] -
+[3dz] - [0wr] - [0wr] -
+[4sl] [sl] [qetsl] - [qetpj] -
+[5sl] - [wry] - [wry] -
+[6sl] [sl] [etusl] - [etusl] -
+[3dz] - [0wr] - [0wrak] -
+4 - [qetsl] [ak] [qetsl] [ak]
+[5pj] - [wry] - [wryoh] -
+[6pj] - [etu] - [etu] -
+3 - [0wr] - [0wr] -
+4 - [qet] - [qet] -
+5 - [wry] - [wry] -
+[6fx] - [etup] a [etus] p
+[3dz] - [0wro] p [0wra] s
+[4pj] - [qet] - [qet] -
+[5pj] [ak] [wrysl] - [wryak] -
+[6pj] - [etuf] j [etul] x
+[3oh] - [0wr] f [0wrh] k
+[4pj] - [qet] - [qet] -
+5 - [wrypj] - [wrypj] -
+[6fx] - [etu] c [etux] z
+[3sl] - [0wr] z [0wrl] k
+[4pj] - [qet] - [qet] -
+[5pj] [ak] [wrysl] - [wryak] [pj]
+[6oh] - [etu] - [etu] -
+3 - [0wr] - [0wruf] -
+[4pj] - [qetu] o [qetp] s
+[5ak], [wrysl], [wrydz],
+[6sl] [sl] [etusl] - [etusl] -
+[3dz] - [0wr] - [0wr] -
+[4sl] [ak] [qetsl] - [qetak] -
+[5pj] - [wry] - [wry] -
+[6sl] [sl] [etusl] - [etusl] -
+[3dz] - [0wr] - [0wr] -
+[4sl] [sl] [qetsl] - [qetpj] -
+[5sl] - [wry] - [wryak] -
+[6sl] - [etusl] [sl] [etusl] -
+[3dz] - [0wr] - [0wruiopak] -
+4 - [qetsl] [ak] [qetsl] [ak]
+[5p] - [wry] - [wryoh] -
+[6pj] - [etu] - [etu] -
+3 - [0wr] - [0wr] -
+4 - [qetuf] - [qetoh] -
+[5ak] - [wrypj] - [wry] [oh]
+[6euf] - [etu] - [etu] -
+[83] - [0wr] - [0wr] -
+[94] - [qetfx] - [qethv] -
+[5qkn] - [wryjb] - [wry] [hv]
+[6ebx] - [etu] - [etu] -
+[83] - [0wr] - [0wr] -
+[94] - [qetuf] - [qetoh] -
+[5qak] - [wrypj] - [wry] [oh]
+[6efx] - [etu] - [etu] -
+[3dz] - [0wr] - [0wr] -
+[4pj] - [qet] - [qet] [pj]
+[5pj] - [wryoh] - [wry] [oh]
+[6pj] - [etu] - [etu] -
+3 - [0wr] - [0wr] -
+4 - [qet] - [qet] -
+5 - [wry] - [wry] -
+[6s]-[0f]-j-x...
+[3u]-[7p]-[wd]...
+[4r]-[8u]-[ep]...
+[59wp] a s - a -
+[6t]-[0u]-p-f...
+[3u]-[7p]-[wd], u o a
+[4r]-[8u]-[ep]...
+[48e] - [pfj] [48e] [pfj] -
+[6efx] - [etu] - [etu] -
+[3dz] - [0wr] - [0wr] -
+[4pj] - [qet] - [qet] -
+[5pj] [ak] [wrysl] - [wryak] -
+[6pj] - [etufx] - [etupj] -
+[3ak] - [0wrfx] - [0wrak] -
+[4sl] - [qetfx] - [qetsl] -
+[5dz] - [wrysl] [dz] [wrysl] [ak]
+[6epj] - [etufx] - [etupj] -
+[83ak] - [0wrfx] - [0wrak] -
+[94sl] - [qetfx] - [qetsl] -
+[5qdz] - [wrysl] [dz] [wrysl] [ak]
+[pj]

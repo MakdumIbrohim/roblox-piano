@@ -9,6 +9,7 @@ from typing import List
 
 from src.keyboard_driver import KeyboardDriver
 from src.models import KeyAction, NoteEvent, PlayerConfig
+from src.window_focus import is_target_window_focused
 
 
 def build_key_actions(
@@ -119,7 +120,12 @@ class SongPlayer:
                 pass
             self._listener = None
 
-    def play(self, actions: List[KeyAction], enable_hotkeys: bool = True) -> bool:
+    def play(
+        self,
+        actions: List[KeyAction],
+        enable_hotkeys: bool = True,
+        check_focus: bool | None = None,
+    ) -> bool:
         """Menjalankan seluruh aksi tombol. Mengembalikan True jika selesai penuh."""
         if not actions:
             print("[INFO] Tidak ada nada yang dapat dimainkan.")
@@ -131,6 +137,13 @@ class SongPlayer:
         if enable_hotkeys:
             self._start_hotkey_listener()
 
+        enforce_focus = (
+            self.config.require_roblox_focus
+            if check_focus is None
+            else check_focus
+        ) and not self.driver.dry_run
+        last_focus_check = 0.0
+
         total_duration = actions[-1].time_sec
         start_time = time.perf_counter()
         paused_accumulated = 0.0
@@ -140,6 +153,28 @@ class SongPlayer:
             for idx, act in enumerate(actions):
                 if self.stop_event.is_set():
                     break
+
+                # Auto-pause jika pengguna pindah dari jendela Sober/Roblox (atau workspace lain)
+                if enforce_focus:
+                    now = time.perf_counter()
+                    if now - last_focus_check >= 0.15:
+                        last_focus_check = now
+                        if not is_target_window_focused(self.config.target_window_keywords):
+                            self.driver.release_all()
+                            print(
+                                "\n[AUTO-PAUSE] Fokus keluar dari Sober/Roblox. "
+                                "Menunggu kembali ke jendela Roblox...",
+                                flush=True,
+                            )
+                            pause_started = time.perf_counter()
+                            while not self.stop_event.is_set() and not is_target_window_focused(
+                                self.config.target_window_keywords
+                            ):
+                                time.sleep(0.2)
+                            paused_accumulated += time.perf_counter() - pause_started
+                            last_focus_check = time.perf_counter()
+                            if not self.stop_event.is_set():
+                                print("[AUTO-RESUME] Kembali ke Sober/Roblox, melanjutkan lagu!")
 
                 # Tangani jeda (Pause)
                 if self.pause_event.is_set():
