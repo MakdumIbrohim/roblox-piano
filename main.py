@@ -76,6 +76,10 @@ def print_parse_summary(song_path: Path, stats: ParseStats, transpose: int, spee
         print(f"BPM        : {stats.detected_bpm}")
     print(f"Speed      : {speed:.2f}x | Transpose: {transpose:+d} semitone")
     print(f"Total Nada : {stats.total_notes} (Dapat dimainkan: {stats.playable_notes})")
+    if stats.folded_notes > 0:
+        print(f"Auto-Fold  : {stats.folded_notes} nada di luar jangkauan otomatis dilipat ke oktaf terdekat.")
+    if stats.sustain_events > 0:
+        print(f"Sustain    : {stats.sustain_events} event pedal (Space) terdeteksi.")
 
     if stats.out_of_range_notes > 0:
         print(
@@ -105,6 +109,42 @@ def countdown(seconds: int, config: PlayerConfig) -> None:
     print("Memainkan lagu!\n")
 
 
+def _create_song_from_paste(songs_dir: Path) -> None:
+    """Membuat file .txt baru di folder songs/ dari teks sheet yang di-paste pengguna."""
+    raw_name = input("Nama file lagu (misal: golden_hour_full): ").strip()
+    if not raw_name:
+        print("[Peringatan] Nama lagu tidak boleh kosong.")
+        return
+
+    safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in raw_name)
+    if not safe_name.endswith(".txt"):
+        safe_name += ".txt"
+
+    bpm = prompt_float("BPM lagu (cek di web, misal 94 atau 120)", 110.0, 20.0, 300.0)
+    print("\nPaste sheet piano (dari playpianosheets.com) di bawah ini.")
+    print("Jika sudah selesai paste, tekan ENTER lalu ketik 'END' pada baris baru dan tekan ENTER:")
+
+    lines: List[str] = []
+    while True:
+        try:
+            line = input()
+        except EOFError:
+            break
+        if line.strip().upper() == "END":
+            break
+        lines.append(line)
+
+    body = "\n".join(lines).strip()
+    if not body:
+        print("[Peringatan] Sheet kosong, batal menyimpan.")
+        return
+
+    target_path = songs_dir / safe_name
+    content = f"# TITLE: {raw_name}\n# BPM: {bpm}\n\n{body}\n"
+    target_path.write_text(content, encoding="utf-8")
+    print(f"[OK] Lagu berhasil disimpan ke {target_path}!")
+
+
 def run_interactive(config_path: Path, songs_dir: Path, dry_run: bool = False) -> int:
     """Menjalankan menu interaktif pemilihan dan pemutaran lagu."""
     try:
@@ -131,12 +171,17 @@ def run_interactive(config_path: Path, songs_dir: Path, dry_run: bool = False) -
         print("\nDaftar Lagu Tersedia:")
         for idx, song in enumerate(songs, start=1):
             print(f"  {idx}. {song.name}")
+        print("  T. Tambah lagu baru (paste sheet dari playpianosheets.com / web)")
         print("  0. Keluar")
 
-        choice_raw = input("\nPilih nomor lagu: ").strip()
+        choice_raw = input("\nPilih nomor lagu (atau T / 0): ").strip()
         if choice_raw == "0":
             print("Sampai jumpa!")
             return 0
+
+        if choice_raw.lower() == "t":
+            _create_song_from_paste(songs_dir)
+            continue
 
         try:
             choice_idx = int(choice_raw) - 1

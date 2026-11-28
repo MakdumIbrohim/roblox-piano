@@ -39,7 +39,10 @@ class PlayerConfig:
     min_hold_ms: float = 40.0
     max_hold_ms: float = 2500.0
     shift_delay_ms: float = 5.0
-    chord_stagger_ms: float = 2.0
+    chord_stagger_ms: float = 4.0
+    humanize_ms: float = 4.0
+    octave_fold: bool = True
+    enable_sustain_pedal: bool = True
     timing_offset_ms: float = 0.0
     pause_hotkey: str = "f8"
     stop_hotkey: str = "f9"
@@ -92,7 +95,10 @@ def load_config(config_path: Path) -> PlayerConfig:
         min_hold_ms=max(10.0, float(settings.get("min_hold_ms", 40.0))),
         max_hold_ms=max(100.0, float(settings.get("max_hold_ms", 2500.0))),
         shift_delay_ms=max(0.0, float(settings.get("shift_delay_ms", 5.0))),
-        chord_stagger_ms=max(0.0, float(settings.get("chord_stagger_ms", 2.0))),
+        chord_stagger_ms=max(0.0, float(settings.get("chord_stagger_ms", 4.0))),
+        humanize_ms=max(0.0, float(settings.get("humanize_ms", 4.0))),
+        octave_fold=bool(settings.get("octave_fold", True)),
+        enable_sustain_pedal=bool(settings.get("enable_sustain_pedal", True)),
         timing_offset_ms=float(settings.get("timing_offset_ms", 0.0)),
         pause_hotkey=str(hotkeys.get("pause_resume", "f8")).lower(),
         stop_hotkey=str(hotkeys.get("stop", "f9")).lower(),

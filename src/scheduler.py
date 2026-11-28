@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 import threading
 import time
 from typing import List
@@ -20,6 +21,7 @@ def build_key_actions(
     min_hold = config.min_hold_ms / 1000.0
     max_hold = config.max_hold_ms / 1000.0
     stagger = config.chord_stagger_ms / 1000.0
+    humanize = config.humanize_ms / 1000.0
     offset = config.timing_offset_ms / 1000.0
 
     actions: List[KeyAction] = []
@@ -28,16 +30,19 @@ def build_key_actions(
 
     for ev in events:
         scaled_start = max(0.0, (ev.start_sec / speed) + offset)
-        # Beri sedikit stagger (misal 2ms) jika banyak nada jatuh di milidetik yang persis sama
-        if abs(scaled_start - prev_start) < 0.0005:
+        # Beri sedikit stagger (misal 4ms) jika banyak nada jatuh di milidetik yang persis sama
+        if ev.key_char != "space" and abs(scaled_start - prev_start) < 0.0005:
             chord_index += 1
         else:
             chord_index = 0
             prev_start = scaled_start
 
-        actual_start = scaled_start + (chord_index * stagger)
+        jitter = random.uniform(-humanize * 0.5, humanize * 0.5) if humanize > 0 else 0.0
+        actual_start = max(0.0, scaled_start + (chord_index * stagger) + jitter)
         scaled_dur = ev.duration_sec / speed
-        clamped_dur = max(min_hold, min(max_hold, scaled_dur))
+        # Pedal sustain (space) boleh ditahan lebih lama dari max_hold tuts biasa
+        effective_max = max(max_hold, 8.0) if ev.key_char == "space" else max_hold
+        clamped_dur = max(min_hold, min(effective_max, scaled_dur))
 
         actions.append(KeyAction(time_sec=actual_start, action="down", key_char=ev.key_char))
         actions.append(

@@ -17,6 +17,8 @@ class ParseStats:
     total_notes: int = 0
     playable_notes: int = 0
     out_of_range_notes: int = 0
+    folded_notes: int = 0
+    sustain_events: int = 0
     min_midi_seen: int | None = None
     max_midi_seen: int | None = None
     detected_bpm: float | None = None
@@ -65,6 +67,7 @@ def parse_midi_file(
 
     # Melacak nada yang sedang ditekan: (channel, midi_note) -> antrean waktu mulai
     active_notes: Dict[Tuple[int, int], deque[float]] = defaultdict(deque)
+    sustain_down_at: float | None = None
     current_time = 0.0
 
     # Iterasi langsung pada objek MidiFile menghasilkan delta time dalam detik (sudah memperhitungkan tempo)
@@ -73,6 +76,24 @@ def parse_midi_file(
 
         if msg.type == "set_tempo" and stats.detected_bpm is None:
             stats.detected_bpm = round(mido.tempo2bpm(msg.tempo), 1)
+
+        # Dukungan Pedal Sustain (CC 64 -> tombol Space di Roblox piano)
+        if msg.type == "control_change" and msg.control == 64 and config.enable_sustain_pedal:
+            if msg.value >= 64 and sustain_down_at is None:
+                sustain_down_at = current_time
+            elif msg.value < 64 and sustain_down_at is not None:
+                dur = max(0.05, current_time - sustain_down_at)
+                events.append(
+                    NoteEvent(
+                        start_sec=sustain_down_at,
+                        duration_sec=dur,
+                        key_char="space",
+                        midi_note=None,
+                    )
+                )
+                stats.sustain_events += 1
+                sustain_down_at = None
+            continue
 
         if msg.type not in {"note_on", "note_off"}:
             continue
@@ -115,8 +136,34 @@ def parse_midi_file(
                 transpose=transpose,
             )
 
+    # Tutup pedal sustain yang masih tertahan di akhir lagu
+    if sustain_down_at is not None and config.enable_sustain_pedal:
+        events.append(
+            NoteEvent(
+                start_sec=sustain_down_at,
+                duration_sec=max(0.05, current_time - sustain_down_at),
+                key_char="space",
+                midi_note=None,
+            )
+        )
+        stats.sustain_events += 1
+
     events.sort(key=lambda e: (e.start_sec, e.key_char))
     return events, stats
+
+
+def _fold_midi_note(midi_note: int, valid_midi_keys: Dict[int, str]) -> int:
+    """Melipat nada MIDI di luar jangkauan ke oktaf terdekat yang tersedia."""
+    if not valid_midi_keys:
+        return midi_note
+    min_k = min(valid_midi_keys)
+    max_k = max(valid_midi_keys)
+    folded = midi_note
+    while folded < min_k:
+        folded += 12
+    while folded > max_k:
+        folded -= 12
+    return folded
 
 
 def _record_midi_note(
@@ -128,7 +175,7 @@ def _record_midi_note(
     config: PlayerConfig,
     transpose: int,
 ) -> None:
-    """Mencatat satu nada MIDI setelah menerapkan transpose dan cek jangkauan."""
+    """Mencatat satu nada MIDI setelah menerapkan transpose, octave folding, dan cek jangkauan."""
     transposed = raw_midi + transpose
     stats.total_notes += 1
 
@@ -137,7 +184,14 @@ def _record_midi_note(
     if stats.max_midi_seen is None or transposed > stats.max_midi_seen:
         stats.max_midi_seen = transposed
 
-    key_char = config.midi_to_key.get(transposed)
+    target_midi = transposed
+    if target_midi not in config.midi_to_key and config.octave_fold:
+        folded = _fold_midi_note(target_midi, config.midi_to_key)
+        if folded in config.midi_to_key:
+            target_midi = folded
+            stats.folded_notes += 1
+
+    key_char = config.midi_to_key.get(target_midi)
     if key_char is None:
         stats.out_of_range_notes += 1
         return
@@ -148,7 +202,7 @@ def _record_midi_note(
             start_sec=start_sec,
             duration_sec=duration_sec,
             key_char=key_char,
-            midi_note=transposed,
+            midi_note=target_midi,
         )
     )
 

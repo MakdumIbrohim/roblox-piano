@@ -9,7 +9,7 @@ from pathlib import Path
 
 from src.keyboard_driver import KeyboardDriver, resolve_key
 from src.models import NoteEvent, load_config
-from src.parsers import parse_sheet_file
+from src.parsers import ParseStats, _record_midi_note, parse_sheet_file
 from src.scheduler import SongPlayer, build_key_actions
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -30,6 +30,17 @@ class TestPianoPlayer(unittest.TestCase):
         self.assertEqual(resolve_key("T"), (True, "t"))
         self.assertEqual(resolve_key("!"), (True, "1"))
         self.assertEqual(resolve_key("("), (True, "9"))
+        self.assertEqual(resolve_key("space"), (False, "space"))
+
+    def test_octave_fold_out_of_range_midi(self) -> None:
+        events: list[NoteEvent] = []
+        stats = ParseStats()
+        # MIDI 24 (C1) di bawah C2 (36) harus dilipat ke MIDI 36 ('1')
+        _record_midi_note(events, stats, raw_midi=24, start_sec=0.0, duration_sec=0.2, config=self.config, transpose=0)
+        # MIDI 108 (C8) di atas C7 (96) harus dilipat ke MIDI 96 ('m')
+        _record_midi_note(events, stats, raw_midi=108, start_sec=0.3, duration_sec=0.2, config=self.config, transpose=0)
+        self.assertEqual(stats.folded_notes, 2)
+        self.assertEqual([e.key_char for e in events], ["1", "m"])
 
     def test_parse_sheet_file_chords_and_sustain(self) -> None:
         sheet_content = "# BPM: 120\n[tuo] - y\n"

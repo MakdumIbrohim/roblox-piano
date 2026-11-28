@@ -29,11 +29,15 @@ LINUX_EVDEV_KEYCODES = {
     "a": 30, "s": 31, "d": 32, "f": 33, "g": 34, "h": 35, "j": 36, "k": 37, "l": 38,
     "z": 44, "x": 45, "c": 46, "v": 47, "b": 48, "n": 49, "m": 50,
     "shift": 42,
+    "ctrl": 29,
+    "space": 57,
 }
 
 
 def resolve_key(key_char: str) -> Tuple[bool, str]:
     """Mengubah karakter piano menjadi (perlu_shift, tombol_dasar)."""
+    if key_char == "space":
+        return False, "space"
     if key_char in SHIFTED_SYMBOL_TO_BASE:
         return True, SHIFTED_SYMBOL_TO_BASE[key_char]
     if key_char.isupper():
