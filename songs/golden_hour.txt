@@ -1,4 +1,12 @@
+# TITLE: Golden Hour - JVKE (Tuned)
+# BPM: 188
+# HOLD_MS: 220
+
 [id][pf][sh][pj][sh][pf][id][pf][sh][pj][sh][pf]
+# TITLE: Golden Hour - JVKE (Tuned)
+# BPM: 188
+# HOLD_MS: 220
+
 [id][pf][sh][pj][sh][pf][id][pf][sh][pj][sh][pf]
 [us][of][ah][oj][ah][of][us][of][ah][oj][ah][of]
 [us][of][ah][oj][ah][of][Ys][of][ah][oj][ah][of]

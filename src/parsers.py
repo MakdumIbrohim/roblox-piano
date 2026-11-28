@@ -220,6 +220,7 @@ def parse_sheet_file(
     # Peta balik karakter -> MIDI untuk mendukung fitur transpose pada file .txt
     key_to_midi: Dict[str, int] = {v: k for k, v in config.midi_to_key.items()}
     bpm = config.sheet_bpm
+    default_hold = config.sheet_default_hold_ms / 1000.0
 
     cleaned_lines: List[str] = []
     for raw_line in text.splitlines():
@@ -228,11 +229,16 @@ def parse_sheet_file(
             cleaned_lines.append(" ")
             continue
         if stripped.startswith("#") or stripped.startswith("//"):
-            # Cek metadata opsional seperti: # BPM: 100
+            # Cek metadata opsional seperti: # BPM: 100 atau # HOLD_MS: 250
             upper = stripped.lstrip("#/ ").upper()
             if upper.startswith("BPM:"):
                 try:
                     bpm = max(20.0, float(upper.split(":", 1)[1].strip()))
+                except ValueError:
+                    pass
+            elif upper.startswith("HOLD_MS:"):
+                try:
+                    default_hold = max(20.0, float(upper.split(":", 1)[1].strip())) / 1000.0
                 except ValueError:
                     pass
             continue
@@ -241,7 +247,6 @@ def parse_sheet_file(
     stats.detected_bpm = bpm
     # 1 langkah = seperdelapan ketukan (eighth note) agar ritme sheet terasa natural
     step_sec = 60.0 / bpm / 2.0
-    default_hold = config.sheet_default_hold_ms / 1000.0
 
     # Gabungkan baris secara cerdas: baris rapat tanpa spasi (seperti arpeggio Golden Hour)
     # tidak diberi jeda tambahan saat ganti baris agar ritme mengalir natural.
@@ -289,14 +294,19 @@ def parse_sheet_file(
             i = end_idx + 1
             continue
 
-        # Spasi atau pemisah birama '|' menambah jeda 1 langkah
-        if ch in {" ", "\t", "|"}:
+        # Spasi memberi jeda 1 langkah; tanda '|' memberi jeda birama lebih panjang (2.5 langkah)
+        if ch in {" ", "\t"}:
             current_time += step_sec
             i += 1
             continue
 
-        # Tanda '-' memperpanjang durasi nada/chord sebelumnya dan menambah jeda
-        if ch in {"-", "~"}:
+        if ch == "|":
+            current_time += step_sec * 2.5
+            i += 1
+            continue
+
+        # Tanda '-', '~', atau en/em-dash memperpanjang durasi nada/chord sebelumnya dan menambah jeda
+        if ch in {"-", "~", "\u2013", "\u2014"}:
             for idx in last_group_indices:
                 prev = events[idx]
                 events[idx] = NoteEvent(

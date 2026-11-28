@@ -1,8 +1,0 @@
-# TITLE: Canon in D (Johann Pachelbel) - Public Domain
-# BPM: 85
-# Referensi: Roblox Virtual Piano Sheet
-
-[f8] w t u [d5] 9 w r [s6] 0 e t [a3] 7 0 e |
-[p4] 8 q e [o1] 5 8 0 [p4] 8 q e [a5] 9 w r |
-[sf8] 0 w t [da5] 7 9 w [sp6] 8 0 e [oa3] 5 7 0 |
-[pi4] 6 8 q [uo1] 3 5 8 [pi4] 6 8 q [oa5] 7 9 w -

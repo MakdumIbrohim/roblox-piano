@@ -125,6 +125,17 @@ class TestPianoPlayer(unittest.TestCase):
         starts = sorted({round(e.start_sec, 4) for e in events})
         self.assertEqual(starts, [0.0, 0.25, 0.5, 0.75, 1.0, 1.25])
 
+    def test_pipe_pause_and_hold_ms_metadata(self) -> None:
+        sheet_content = "# BPM: 120\n# HOLD_MS: 300\nt||y\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "pipe.txt"
+            path.write_text(sheet_content, encoding="utf-8")
+            events, _ = parse_sheet_file(path, self.config, transpose=0)
+        # step_sec = 0.25s; 't' di 0.0 + step(0.25) + '||' (2 * 2.5 * 0.25 = 1.25) -> 'y' di 1.50s
+        self.assertEqual(len(events), 2)
+        self.assertAlmostEqual(events[0].duration_sec, 0.30, places=3)
+        self.assertAlmostEqual(events[1].start_sec, 1.50, places=3)
+
 
 if __name__ == "__main__":
     unittest.main()
