@@ -1,7 +1,10 @@
-"""Driver simulasi keyboard Windows untuk Roblox (DirectX) menggunakan pydirectinput."""
+"""Driver simulasi keyboard lintas platform: pydirectinput (Windows) & ydotool (Linux/Sober)."""
 
 from __future__ import annotations
 
+import shutil
+import subprocess
+import sys
 import time
 from typing import Set, Tuple
 
@@ -19,6 +22,15 @@ SHIFTED_SYMBOL_TO_BASE = {
     ")": "0",
 }
 
+# Kode evdev Linux (input-event-codes.h) untuk ydotool pada Wayland/X11 (Sober)
+LINUX_EVDEV_KEYCODES = {
+    "1": 2, "2": 3, "3": 4, "4": 5, "5": 6, "6": 7, "7": 8, "8": 9, "9": 10, "0": 11,
+    "q": 16, "w": 17, "e": 18, "r": 19, "t": 20, "y": 21, "u": 22, "i": 23, "o": 24, "p": 25,
+    "a": 30, "s": 31, "d": 32, "f": 33, "g": 34, "h": 35, "j": 36, "k": 37, "l": 38,
+    "z": 44, "x": 45, "c": 46, "v": 47, "b": 48, "n": 49, "m": 50,
+    "shift": 42,
+}
+
 
 def resolve_key(key_char: str) -> Tuple[bool, str]:
     """Mengubah karakter piano menjadi (perlu_shift, tombol_dasar)."""
@@ -30,15 +42,26 @@ def resolve_key(key_char: str) -> Tuple[bool, str]:
 
 
 class KeyboardDriver:
-    """Mengirim input tombol DirectInput ke jendela Roblox yang sedang aktif."""
+    """Mengirim input tombol ke Roblox (Windows DirectX atau Linux Sober via ydotool)."""
 
     def __init__(self, shift_delay_ms: float = 5.0, dry_run: bool = False) -> None:
         self.shift_delay_sec = max(0.0, shift_delay_ms / 1000.0)
         self.dry_run = dry_run
         self._held_base_keys: Set[str] = set()
         self._pdi = None
+        self._backend = "dry_run"
 
-        if not self.dry_run:
+        if self.dry_run:
+            return
+
+        if sys.platform.startswith("linux"):
+            if shutil.which("ydotool") is None:
+                raise RuntimeError(
+                    "Perintah 'ydotool' tidak ditemukan di Linux. "
+                    "Install ydotool dan jalankan daemon 'ydotoold' untuk integrasi dengan Sober."
+                )
+            self._backend = "ydotool"
+        else:
             try:
                 import pydirectinput
             except ImportError as exc:
@@ -51,6 +74,26 @@ class KeyboardDriver:
             pydirectinput.PAUSE = 0.0
             pydirectinput.FAILSAFE = False
             self._pdi = pydirectinput
+            self._backend = "pydirectinput"
+
+    def _send_raw(self, base_key: str, is_down: bool) -> None:
+        """Mengirim event key down/up ke backend OS aktif."""
+        if self._backend == "ydotool":
+            code = LINUX_EVDEV_KEYCODES.get(base_key)
+            if code is None:
+                return
+            state = "1" if is_down else "0"
+            subprocess.run(
+                ["ydotool", "key", f"{code}:{state}"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+        elif self._backend == "pydirectinput" and self._pdi is not None:
+            if is_down:
+                self._pdi.keyDown(base_key)
+            else:
+                self._pdi.keyUp(base_key)
 
     def press_down(self, key_char: str) -> None:
         """Menekan tombol nada (menangani Shift otomatis untuk nada kres/hitam)."""
@@ -60,19 +103,18 @@ class KeyboardDriver:
             self._held_base_keys.add(base_key)
             return
 
-        assert self._pdi is not None
         if needs_shift:
-            self._pdi.keyDown("shift")
+            self._send_raw("shift", True)
             if self.shift_delay_sec > 0:
                 time.sleep(self.shift_delay_sec)
 
-        self._pdi.keyDown(base_key)
+        self._send_raw(base_key, True)
         self._held_base_keys.add(base_key)
 
         if needs_shift:
             if self.shift_delay_sec > 0:
                 time.sleep(self.shift_delay_sec)
-            self._pdi.keyUp("shift")
+            self._send_raw("shift", False)
 
     def release(self, key_char: str) -> None:
         """Melepas tombol nada yang sedang ditekan."""
@@ -82,23 +124,22 @@ class KeyboardDriver:
         if self.dry_run:
             return
 
-        assert self._pdi is not None
-        self._pdi.keyUp(base_key)
+        self._send_raw(base_key, False)
 
     def release_all(self) -> None:
         """Melepas semua tombol yang masih tertahan (mencegah tombol nyangkut)."""
         keys_to_release = list(self._held_base_keys)
         self._held_base_keys.clear()
 
-        if self.dry_run or self._pdi is None:
+        if self.dry_run:
             return
 
         for base_key in keys_to_release:
             try:
-                self._pdi.keyUp(base_key)
+                self._send_raw(base_key, False)
             except Exception:
                 pass
         try:
-            self._pdi.keyUp("shift")
+            self._send_raw("shift", False)
         except Exception:
             pass
