@@ -1,0 +1,7 @@
+# TITLE: Latihan Tangga Nada C Mayor & Chord Dasar
+# BPM: 110
+# Format: Virtual Piano (C4 = t, D4 = y, E4 = u, F4 = i, G4 = o, A4 = p, B4 = a, C5 = s)
+
+t y u i o p a s -
+s a p o i u y t -
+[tuo] - [yia] - [uop] - [tuo] -

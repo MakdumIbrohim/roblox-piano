@@ -1,0 +1,35 @@
+# Byte-compiled / cache Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environment & paket distribusi
+venv/
+.venv/
+env/
+.env
+*.egg-info/
+build/
+dist/
+*.spec
+
+# Cache pengujian & log
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+
+# Editor & IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# File sistem operasi (Windows / macOS)
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# File sementara / lokal opsional
+config.local.json
+*.bak

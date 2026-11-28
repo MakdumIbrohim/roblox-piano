@@ -1,0 +1,193 @@
+"""Penjadwalan nada presisi tinggi dan kontrol hotkey Pause/Stop."""
+
+from __future__ import annotations
+
+import threading
+import time
+from typing import List
+
+from src.keyboard_driver import KeyboardDriver
+from src.models import KeyAction, NoteEvent, PlayerConfig
+
+
+def build_key_actions(
+    events: List[NoteEvent],
+    config: PlayerConfig,
+    speed_multiplier: float = 1.0,
+) -> List[KeyAction]:
+    """Mengubah daftar NoteEvent menjadi timeline aksi 'down' dan 'up'."""
+    speed = max(0.1, speed_multiplier)
+    min_hold = config.min_hold_ms / 1000.0
+    max_hold = config.max_hold_ms / 1000.0
+    stagger = config.chord_stagger_ms / 1000.0
+    offset = config.timing_offset_ms / 1000.0
+
+    actions: List[KeyAction] = []
+    prev_start = -1.0
+    chord_index = 0
+
+    for ev in events:
+        scaled_start = max(0.0, (ev.start_sec / speed) + offset)
+        # Beri sedikit stagger (misal 2ms) jika banyak nada jatuh di milidetik yang persis sama
+        if abs(scaled_start - prev_start) < 0.0005:
+            chord_index += 1
+        else:
+            chord_index = 0
+            prev_start = scaled_start
+
+        actual_start = scaled_start + (chord_index * stagger)
+        scaled_dur = ev.duration_sec / speed
+        clamped_dur = max(min_hold, min(max_hold, scaled_dur))
+
+        actions.append(KeyAction(time_sec=actual_start, action="down", key_char=ev.key_char))
+        actions.append(
+            KeyAction(
+                time_sec=actual_start + clamped_dur,
+                action="up",
+                key_char=ev.key_char,
+            )
+        )
+
+    # Pastikan 'up' diproses sebelum 'down' jika waktunya persis sama pada tombol yang sama
+    actions.sort(key=lambda a: (a.time_sec, 0 if a.action == "up" else 1))
+    return actions
+
+
+class SongPlayer:
+    """Memutar daftar KeyAction dengan dukungan Pause/Resume dan Stop darurat."""
+
+    def __init__(self, driver: KeyboardDriver, config: PlayerConfig) -> None:
+        self.driver = driver
+        self.config = config
+        self.stop_event = threading.Event()
+        self.pause_event = threading.Event()
+        self._listener = None
+
+    def _start_hotkey_listener(self) -> None:
+        """Menjalankan listener global pynput untuk hotkey Pause (F8) dan Stop (F9)."""
+        try:
+            from pynput import keyboard
+        except ImportError:
+            print(
+                "[Peringatan] Library 'pynput' tidak ditemukan. "
+                "Hotkey Pause/Stop dinonaktifkan (gunakan Ctrl+C di terminal)."
+            )
+            return
+
+        pause_name = self.config.pause_hotkey.lower()
+        stop_name = self.config.stop_hotkey.lower()
+
+        def _key_name(key) -> str:
+            if hasattr(key, "name") and key.name:
+                return key.name.lower()
+            if hasattr(key, "char") and key.char:
+                return key.char.lower()
+            return ""
+
+        def on_press(key) -> None:
+            name = _key_name(key)
+            if name == pause_name:
+                if self.pause_event.is_set():
+                    self.pause_event.clear()
+                    print("\n[INFO] Pemutaran DILANJUTKAN.")
+                else:
+                    self.pause_event.set()
+                    self.driver.release_all()
+                    print(
+                        f"\n[PAUSE] Pemutaran dijeda. "
+                        f"Tekan {pause_name.upper()} untuk lanjut atau {stop_name.upper()} untuk berhenti."
+                    )
+            elif name == stop_name:
+                self.stop_event.set()
+                self.pause_event.clear()
+                print("\n[STOP] Pemutaran dihentikan oleh pengguna.")
+
+        self._listener = keyboard.Listener(on_press=on_press)
+        self._listener.daemon = True
+        self._listener.start()
+
+    def _stop_hotkey_listener(self) -> None:
+        if self._listener is not None:
+            try:
+                self._listener.stop()
+            except Exception:
+                pass
+            self._listener = None
+
+    def play(self, actions: List[KeyAction], enable_hotkeys: bool = True) -> bool:
+        """Menjalankan seluruh aksi tombol. Mengembalikan True jika selesai penuh."""
+        if not actions:
+            print("[INFO] Tidak ada nada yang dapat dimainkan.")
+            return True
+
+        self.stop_event.clear()
+        self.pause_event.clear()
+
+        if enable_hotkeys:
+            self._start_hotkey_listener()
+
+        total_duration = actions[-1].time_sec
+        start_time = time.perf_counter()
+        paused_accumulated = 0.0
+        completed = False
+
+        try:
+            for idx, act in enumerate(actions):
+                if self.stop_event.is_set():
+                    break
+
+                # Tangani jeda (Pause)
+                if self.pause_event.is_set():
+                    pause_started = time.perf_counter()
+                    while self.pause_event.is_set() and not self.stop_event.is_set():
+                        time.sleep(0.05)
+                    paused_accumulated += time.perf_counter() - pause_started
+
+                if self.stop_event.is_set():
+                    break
+
+                # Tunggu hingga waktu target aksi tercapai
+                target_perf = start_time + paused_accumulated + act.time_sec
+                while not self.stop_event.is_set():
+                    if self.pause_event.is_set():
+                        pause_started = time.perf_counter()
+                        while self.pause_event.is_set() and not self.stop_event.is_set():
+                            time.sleep(0.05)
+                        pause_delta = time.perf_counter() - pause_started
+                        paused_accumulated += pause_delta
+                        target_perf += pause_delta
+
+                    remaining = target_perf - time.perf_counter()
+                    if remaining <= 0:
+                        break
+                    # Tidur hemat CPU jika sisa waktu masih panjang, presisi tinggi di 2ms terakhir
+                    if remaining > 0.003:
+                        time.sleep(min(remaining - 0.002, 0.02))
+                    else:
+                        time.sleep(0.0005)
+
+                if self.stop_event.is_set():
+                    break
+
+                if act.action == "down":
+                    self.driver.press_down(act.key_char)
+                else:
+                    self.driver.release(act.key_char)
+
+                if idx % 20 == 0 or idx == len(actions) - 1:
+                    pct = int(((idx + 1) / len(actions)) * 100)
+                    print(
+                        f"\rProgres: {pct:3d}% ({act.time_sec:5.1f}s / {total_duration:5.1f}s)",
+                        end="",
+                        flush=True,
+                    )
+            else:
+                completed = True
+        except KeyboardInterrupt:
+            print("\n[STOP] Dihentikan melalui Ctrl+C.")
+        finally:
+            self.driver.release_all()
+            self._stop_hotkey_listener()
+            print()
+
+        return completed

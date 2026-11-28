@@ -1,0 +1,9 @@
+# TITLE: Arpeggio Sore (Contoh Orisinal)
+# BPM: 100
+# Menggunakan kombinasi bass oktaf rendah + melodi oktaf tengah
+
+[8t] u o s o u |
+[5y] o p d p o |
+[6u] p s f s p |
+[4i] p a s a p |
+[8tuo] - - [5yop] - - [6ups] - - [4ipa] - - [8tuos] - - -

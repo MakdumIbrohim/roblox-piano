@@ -1,0 +1,81 @@
+"""Unit test untuk parser, scheduler, konfigurasi, dan driver dry-run."""
+
+from __future__ import annotations
+
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+
+from src.keyboard_driver import KeyboardDriver, resolve_key
+from src.models import NoteEvent, load_config
+from src.parsers import parse_sheet_file
+from src.scheduler import SongPlayer, build_key_actions
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+class TestPianoPlayer(unittest.TestCase):
+    def setUp(self) -> None:
+        self.config = load_config(PROJECT_ROOT / "config.json")
+
+    def test_load_config_61_keys(self) -> None:
+        self.assertEqual(len(self.config.midi_to_key), 61)
+        self.assertEqual(self.config.midi_to_key[60], "t")
+        self.assertEqual(self.config.midi_to_key[61], "T")
+        self.assertEqual(self.config.midi_to_key[37], "!")
+
+    def test_resolve_key_shift_detection(self) -> None:
+        self.assertEqual(resolve_key("t"), (False, "t"))
+        self.assertEqual(resolve_key("T"), (True, "t"))
+        self.assertEqual(resolve_key("!"), (True, "1"))
+        self.assertEqual(resolve_key("("), (True, "9"))
+
+    def test_parse_sheet_file_chords_and_sustain(self) -> None:
+        sheet_content = "# BPM: 120\n[tuo] - y\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sample.txt"
+            path.write_text(sheet_content, encoding="utf-8")
+            events, stats = parse_sheet_file(path, self.config, transpose=0)
+
+        self.assertEqual(stats.detected_bpm, 120.0)
+        self.assertEqual(stats.playable_notes, 4)
+        # 3 nada chord di waktu 0.0, diperpanjang oleh '-'
+        chord_events = [e for e in events if e.start_sec == 0.0]
+        self.assertEqual(len(chord_events), 3)
+        self.assertGreater(chord_events[0].duration_sec, 0.4)
+
+    def test_parse_sheet_file_transpose_octave(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "transpose.txt"
+            path.write_text("t y u", encoding="utf-8")
+            events, _ = parse_sheet_file(path, self.config, transpose=12)
+
+        keys = [e.key_char for e in events]
+        # C4(t), D4(y), E4(u) + 12 semitone -> C5(s), D5(d), E5(f)
+        self.assertEqual(keys, ["s", "d", "f"])
+
+    def test_build_key_actions_and_dry_run_playback(self) -> None:
+        events = [
+            NoteEvent(start_sec=0.0, duration_sec=0.05, key_char="t", midi_note=60),
+            NoteEvent(start_sec=0.0, duration_sec=0.05, key_char="u", midi_note=64),
+            NoteEvent(start_sec=0.06, duration_sec=0.05, key_char="o", midi_note=67),
+        ]
+        actions = build_key_actions(events, self.config, speed_multiplier=1.0)
+        self.assertEqual(len(actions), 6)
+
+        driver = KeyboardDriver(shift_delay_ms=0.0, dry_run=True)
+        player = SongPlayer(driver=driver, config=self.config)
+        completed = player.play(actions, enable_hotkeys=False)
+        self.assertTrue(completed)
+        self.assertEqual(len(driver._held_base_keys), 0)
+
+    def test_sample_midi_file_header_valid(self) -> None:
+        midi_path = PROJECT_ROOT / "songs" / "03_melodi_progresi_sederhana.mid"
+        self.assertTrue(midi_path.exists())
+        header = midi_path.read_bytes()[:4]
+        self.assertEqual(header, b"MThd")
+
+
+if __name__ == "__main__":
+    unittest.main()
