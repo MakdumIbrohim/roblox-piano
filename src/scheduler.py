@@ -209,6 +209,31 @@ class SongPlayer:
                 if self.stop_event.is_set():
                     break
 
+                # Cek ulang fokus tepat sebelum menekan tombol agar tidak bocor ke jendela lain
+                if enforce_focus and act.action == "down":
+                    now = time.perf_counter()
+                    if now - last_focus_check >= 0.04:
+                        last_focus_check = now
+                        if not is_target_window_focused(self.config.target_window_keywords):
+                            self.driver.release_all()
+                            print(
+                                "\n[AUTO-PAUSE] Fokus keluar dari Sober/Roblox. "
+                                "Menunggu kembali ke jendela Roblox...",
+                                flush=True,
+                            )
+                            pause_started = time.perf_counter()
+                            while not self.stop_event.is_set() and not is_target_window_focused(
+                                self.config.target_window_keywords
+                            ):
+                                time.sleep(0.15)
+                            paused_accumulated += time.perf_counter() - pause_started
+                            last_focus_check = time.perf_counter()
+                            if not self.stop_event.is_set():
+                                print("[AUTO-RESUME] Kembali ke Sober/Roblox, melanjutkan lagu!")
+
+                if self.stop_event.is_set():
+                    break
+
                 if act.action == "down":
                     self.driver.press_down(act.key_char)
                 else:

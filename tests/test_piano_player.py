@@ -89,8 +89,9 @@ class TestPianoPlayer(unittest.TestCase):
         self.assertEqual(header, b"MThd")
 
     def test_window_focus_keyword_matching(self) -> None:
-        self.assertTrue(_matches_keywords("org.vinegarhq.Sober Roblox", ["sober", "roblox"]))
-        self.assertFalse(_matches_keywords("kitty fish", ["sober", "roblox"]))
+        self.assertTrue(_matches_keywords("org.vinegarhq.Sober", ["sober", "roblox"]))
+        self.assertFalse(_matches_keywords("kitty", ["sober", "roblox"]))
+        self.assertFalse(_matches_keywords("codium", ["sober", "roblox"]))
 
 
 if __name__ == "__main__":

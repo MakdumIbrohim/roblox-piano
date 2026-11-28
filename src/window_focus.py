@@ -29,7 +29,7 @@ def _matches_keywords(text: str, keywords: list[str]) -> bool:
 
 
 def _check_linux_focus(keywords: list[str]) -> bool:
-    """Memeriksa jendela aktif di Linux (mendukung Hyprland via hyprctl)."""
+    """Memeriksa class jendela aktif di Linux (Hyprland) agar tidak salah cocok dengan judul terminal/editor."""
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") and shutil.which("hyprctl"):
         try:
             res = subprocess.run(
@@ -45,10 +45,14 @@ def _check_linux_focus(keywords: list[str]) -> bool:
                 # Jika tidak ada jendela aktif (workspace kosong), data bisa berupa {}
                 if not data:
                     return False
-                combined = f"{data.get('class', '')} {data.get('initialClass', '')} {data.get('title', '')}"
-                return _matches_keywords(combined, keywords)
+                # Cek HANYA class & initialClass (bukan title, karena folder/tab 'roblox-piano' mengandung kata 'roblox')
+                win_class = f"{data.get('class', '')} {data.get('initialClass', '')}".strip()
+                if win_class:
+                    return _matches_keywords(win_class, keywords)
+                return _matches_keywords(data.get("title", ""), keywords)
+            return False
         except Exception:
-            return True
+            return False
 
     return True
 
