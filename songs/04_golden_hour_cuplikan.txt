@@ -1,0 +1,12 @@
+# TITLE: Golden Hour (JVKE) - Cuplikan Intro
+# BPM: 94
+# Referensi: Roblox Virtual Piano Sheet
+
+[dq] g h j h f [dq] g h j h f
+[dq] g h j h f [dq] g h j h f
+[s0] f h j h f [s0] f h j h f
+[s0] f h j h f [s(] f h j h f
+[s9] d g h g d [s9] d g h g d
+[s9] d g h g d [s9] d g h g d
+[a8] s d f d s [a8] s d f d s
+[a8] s d f d s [a8] s d f d s -
