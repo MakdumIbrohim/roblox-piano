@@ -1,3 +1,7 @@
+# TITLE: Blue Bird (Naruto Shippuden)
+# BPM: 156
+# HOLD_MS: 160
+
 u p a 
 [4s] 8 q-[5a] 9 w p 
 6 0 e 0-u p a 

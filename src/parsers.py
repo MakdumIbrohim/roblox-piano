@@ -248,13 +248,15 @@ def parse_sheet_file(
     # 1 langkah = seperdelapan ketukan (eighth note) agar ritme sheet terasa natural
     step_sec = 60.0 / bpm / 2.0
 
-    # Gabungkan baris secara cerdas: baris rapat tanpa spasi (seperti arpeggio Golden Hour)
-    # tidak diberi jeda tambahan saat ganti baris agar ritme mengalir natural.
+    # Gabungkan baris secara cerdas:
+    # - Baris rapat tanpa spasi (arpeggio Golden Hour) disambung langsung tanpa jeda ekstra.
+    # - Baris dengan spasi disambung spasi jika tidak diakhiri '|' atau '-', KECUALI jika
+    #   diakhiri ' -' (spasi + strip, seperti Blue Yung Kai) agar pola ' - ' tetap konsisten.
     parts: List[str] = []
     for idx, line in enumerate(cleaned_lines):
         if idx > 0 and line != " " and cleaned_lines[idx - 1] != " ":
             prev_line = cleaned_lines[idx - 1]
-            if " " in prev_line and not prev_line.endswith(("|", "-")):
+            if (" " in prev_line and not prev_line.endswith(("|", "-"))) or prev_line.endswith(" -"):
                 parts.append(" ")
         parts.append(line)
     sheet_body = "".join(parts)

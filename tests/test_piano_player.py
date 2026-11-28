@@ -9,7 +9,7 @@ from pathlib import Path
 
 from src.keyboard_driver import KeyboardDriver, resolve_key
 from src.models import NoteEvent, load_config
-from src.parsers import ParseStats, _record_midi_note, parse_sheet_file
+from src.parsers import ParseStats, _record_midi_note, parse_midi_file, parse_sheet_file
 from src.scheduler import SongPlayer, build_key_actions
 from src.sheet_importer import extract_sheet_from_html
 from src.window_focus import _matches_keywords
@@ -84,10 +84,25 @@ class TestPianoPlayer(unittest.TestCase):
         self.assertEqual(len(driver._held_base_keys), 0)
 
     def test_sample_midi_file_header_valid(self) -> None:
-        midi_path = PROJECT_ROOT / "songs" / "03_melodi_progresi_sederhana.mid"
-        self.assertTrue(midi_path.exists())
-        header = midi_path.read_bytes()[:4]
-        self.assertEqual(header, b"MThd")
+        # Buat file MIDI minimal valid di direktori sementara dan uji parse_midi_file
+        tpq = 480
+        track = (
+            b"\x00\xFF\x51\x03" + struct.pack(">I", 500000)[1:]  # 120 BPM
+            + b"\x00\x90\x3C\x50"  # C4 note_on
+            + b"\x83\x60\x80\x3C\x00"  # +480 tick -> C4 note_off
+            + b"\x00\xFF\x2F\x00"
+        )
+        midi_bytes = (
+            b"MThd" + struct.pack(">IHHH", 6, 0, 1, tpq)
+            + b"MTrk" + struct.pack(">I", len(track)) + track
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            midi_path = Path(tmp) / "test.mid"
+            midi_path.write_bytes(midi_bytes)
+            events, stats = parse_midi_file(midi_path, self.config)
+        self.assertEqual(stats.detected_bpm, 120.0)
+        self.assertEqual(stats.playable_notes, 1)
+        self.assertEqual(events[0].key_char, "t")
 
     def test_window_focus_keyword_matching(self) -> None:
         self.assertTrue(_matches_keywords("org.vinegarhq.Sober", ["sober", "roblox"]))
@@ -135,6 +150,27 @@ class TestPianoPlayer(unittest.TestCase):
         self.assertEqual(len(events), 2)
         self.assertAlmostEqual(events[0].duration_sec, 0.30, places=3)
         self.assertAlmostEqual(events[1].start_sec, 1.50, places=3)
+
+    def test_repeated_same_key_releases_before_next_press(self) -> None:
+        # Durasi tahan 0.25s namun nada '4' diulang setiap 0.10s; harus dilepas sebelum tekanan berikutnya
+        events = [
+            NoteEvent(start_sec=0.0, duration_sec=0.25, key_char="4", midi_note=41),
+            NoteEvent(start_sec=0.10, duration_sec=0.25, key_char="4", midi_note=41),
+        ]
+        actions = build_key_actions(events, self.config, speed_multiplier=1.0)
+        # Urutan aksi harus: down(0.0), up(0.085), down(0.10), up(0.35)
+        self.assertEqual([a.action for a in actions], ["down", "up", "down", "up"])
+        self.assertLess(actions[1].time_sec, actions[2].time_sec)
+
+    def test_trailing_space_dash_newline_consistency(self) -> None:
+        sheet_content = "# BPM: 120\n- t -\ny - u\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "spaced_dash.txt"
+            path.write_text(sheet_content, encoding="utf-8")
+            events, _ = parse_sheet_file(path, self.config, transpose=0)
+        # t di 0.25, jeda ' - ' (space + dash + space = 0.75) -> y di 1.25, lalu ' - ' -> u di 2.25
+        self.assertAlmostEqual(events[1].start_sec - events[0].start_sec, 1.0, places=3)
+        self.assertAlmostEqual(events[2].start_sec - events[1].start_sec, 1.0, places=3)
 
 
 if __name__ == "__main__":

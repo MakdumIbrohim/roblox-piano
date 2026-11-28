@@ -1,3 +1,8 @@
+# TITLE: Another Love - Tom Odell
+# BPM: 192
+# HOLD_MS: 180
+# TRANSPOSE_SARAN: +2
+
 [9ey]-[pdg] [ey] o [osfh] [ey] [sgj]
 [qti] g s [yiEP] d [dgPJ] [yi] [pdgj]
 [9ey]-[pdg] [ey]-[pdh] y [upsf]

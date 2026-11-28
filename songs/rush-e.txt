@@ -1,3 +1,7 @@
+# TITLE: Rush E - Sheet Music Boss
+# BPM: 320
+# HOLD_MS: 110
+
 u----
 u----
 u----

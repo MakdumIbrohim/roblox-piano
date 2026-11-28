@@ -157,6 +157,12 @@ class KeyboardDriver:
             else:
                 down_unshifted.append(base_key)
 
+        if down_shifted:
+            # Batasi chord raksasa (keysmash) agar tidak membanjiri ydotool/Sober
+            down_shifted = down_shifted[:12]
+        if down_unshifted:
+            down_unshifted = down_unshifted[:12]
+
         for base_key in up_keys:
             self._held_base_keys.discard(base_key)
             code = LINUX_EVDEV_KEYCODES.get(base_key)

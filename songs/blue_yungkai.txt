@@ -1,3 +1,7 @@
+# TITLE: Blue - Yung Kai
+# BPM: 212
+# HOLD_MS: 200
+
 t - [ra] - [wo] -
 [ts] - [ra] - [wo]
 - [ts] - [ra] -

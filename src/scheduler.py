@@ -7,7 +7,7 @@ import threading
 import time
 from typing import List
 
-from src.keyboard_driver import KeyboardDriver
+from src.keyboard_driver import KeyboardDriver, resolve_key
 from src.models import KeyAction, NoteEvent, PlayerConfig
 from src.window_focus import is_target_window_focused
 
@@ -25,13 +25,13 @@ def build_key_actions(
     humanize = config.humanize_ms / 1000.0
     offset = config.timing_offset_ms / 1000.0
 
-    actions: List[KeyAction] = []
+    # Hitung waktu mulai aktual tiap event lebih dulu agar bisa mencegah tabrakan nada berulang
+    scheduled: List[tuple[float, NoteEvent]] = []
     prev_start = -1.0
     chord_index = 0
 
     for ev in events:
         scaled_start = max(0.0, (ev.start_sec / speed) + offset)
-        # Beri sedikit stagger (misal 4ms) jika banyak nada jatuh di milidetik yang persis sama
         if ev.key_char != "space" and abs(scaled_start - prev_start) < 0.0005:
             chord_index += 1
         else:
@@ -40,10 +40,34 @@ def build_key_actions(
 
         jitter = random.uniform(-humanize * 0.5, humanize * 0.5) if humanize > 0 else 0.0
         actual_start = max(0.0, scaled_start + (chord_index * stagger) + jitter)
+        scheduled.append((actual_start, ev))
+
+    # Petakan kapan tombol dasar yang sama ditekan berikutnya (anti-overlap nada berulang seperti '444' / 'u u')
+    next_press_by_base: dict[str, list[float]] = {}
+    for start_t, ev in scheduled:
+        _, base_key = resolve_key(ev.key_char)
+        next_press_by_base.setdefault(base_key, []).append(start_t)
+
+    # Indeks kemunculan per base_key
+    seen_count: dict[str, int] = {}
+    actions: List[KeyAction] = []
+
+    for actual_start, ev in scheduled:
+        _, base_key = resolve_key(ev.key_char)
+        occ_idx = seen_count.get(base_key, 0)
+        seen_count[base_key] = occ_idx + 1
+        presses = next_press_by_base[base_key]
+
         scaled_dur = ev.duration_sec / speed
-        # Pedal sustain (space) boleh ditahan lebih lama dari max_hold tuts biasa
         effective_max = max(max_hold, 8.0) if ev.key_char == "space" else max_hold
         clamped_dur = max(min_hold, min(effective_max, scaled_dur))
+
+        # Jika tombol yang sama akan ditekan lagi segera, lepas minimal 15ms sebelum tekanan berikutnya
+        if occ_idx + 1 < len(presses):
+            next_start = presses[occ_idx + 1]
+            max_allowed = next_start - actual_start - 0.015
+            if max_allowed < clamped_dur:
+                clamped_dur = max(0.015, max_allowed)
 
         actions.append(KeyAction(time_sec=actual_start, action="down", key_char=ev.key_char))
         actions.append(

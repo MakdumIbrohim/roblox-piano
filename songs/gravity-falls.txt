@@ -1,0 +1,31 @@
+# TITLE: Gravity Falls Theme
+# BPM: 310
+# HOLD_MS: 140
+
+[29g] d p d g d p d 
+[4gq] s p s g s p s 
+[6ef] S p S f S p S 
+[6ef] S p S [6ef]-j-
+[2dy] 6 9 6 q 9 [6fu] 9 
+[2gip] 6 q 6 q 9 6 9 
+[4jps] 8 q [8ho] e q [8jp] q 
+[4st] 8 q 8 e q 8 q 
+[^dy] q E q y E [fqu] E 
+[^gi] q E q [fy] E q E 
+[8hos] w t w [jpu] t w 8 
+[8ho] 0 e 0 [giT] e 0 6 
+2 6 [9gi] 6 [2gi] 6 [9gi] 6 
+[2jp] 6 [9jp] 6 [2ho] 6 [3gi] 6 
+4 8 [jpq] 8 [4jp] 8 [jpq] 8 
+[4ho] 8 [jpq] 8 [4ho] 8 [giq] 8 
+^ q [Egi] q [^gi] q [Egi] q 
+[^jp] q [Ejp] q [^ho] q [Egi] q 
+8 w [jpt] w [8jp] w [^jp] w 
+6 0 [eLS] 0 [6LS] 0 [eLS] 0 
+2 6 [9gi] 6 [2gi] 6 [3gi] 6 
+[4jp] 8 [jpq] 8 [4ho] 8 [giq] 8 
+^ q [EJP] q [^JP] q [EJP] q 
+[8ho] w t w [8ls] w t w 
+[6jpS] 0 e 0 [6fLS] 0 e-
+[9egpy] d g j f S j L 
+[z]--[2]--
